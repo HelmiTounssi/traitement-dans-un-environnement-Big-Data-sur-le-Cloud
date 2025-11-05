@@ -1,0 +1,63 @@
+aws s3 mb s3://p8-data-hba
+aws s3 ls
+aws s3 sync . s3://p8-data-hba/Test
+
+variable de l 'application jypeter sur AWS
+[
+  {
+    "classification": "jupyter-s3-conf",
+    "properties": {
+      "s3.persistence.bucket": "p8-data-hba",
+      "s3.persistence.enabled": "true"
+    }
+  }
+]
+s3 du log pourtroubleshooting dans  EMR 
+s3://aws-logs-905418437929-eu-west-3/elasticmapreduce
+ouvrir untunell ssh pour voir l'interface graophique des 
+ssh -D 5555 hadoop@ec2-52-47-134-42.eu-west-3.compute.amazonaws.com
+Ajouter la cl"s ssh pour connecter directement sur les  ec2 
+vim ~/.ssh/config
+
+Host *.compute.amazonaws.com
+IdentityFile ~/.ssh/emrClusterP8.pem
+
+login de jypeter web hub dans AWS :
+
+<u>On se connecte avec les informations par défaut</u> :
+ - <u>login</u>: **jovyan**
+ - <u>password</u>: **jupyter**
+supprimer les espaces dans les noms des fichiers pour éliminer %20 
+find /home/ali/Documents/OC/projet9/Mode_opératoire/P8_Mode_opératoire/Test/ -depth -type d -name "* *" -execdir bash -c 'mv "$1" "$(echo "$1" | tr -d " ")";' _ {} \; -empty -delete
+find /home/ali/Documents/OC/projet9/Mode_opératoire/P8_Mode_opératoire/data/Test1 -depth -type d -name "* *" -execdir bash -c 'mv "$1" "$(echo "$1" | tr -d " ")";' _ {} \; -empty -delete
+
+le fichier bootstrap : pour installer les dépendances des packages dans tous les noueds :
+#!/bin/bash
+sudo python3 -m pip install -U setuptools
+sudo python3 -m pip install -U pip
+sudo python3 -m pip install wheel
+sudo python3 -m pip install pillow
+sudo python3 -m pip install pandas
+sudo python3 -m pip install pyarrow
+sudo python3 -m pip install boto3
+sudo python3 -m pip install s3fs
+sudo python3 -m pip install fsspec
+sudo python3 -m pip install tensorflow
+sudo python3 -m pip install sagemaker
+créer le cluster EMR avec aws commande :
+
+aws emr create-cluster \
+ --name "Mon clusterv1" \
+ --log-uri "s3://aws-logs-905418437929-eu-west-3/elasticmapreduce" \
+ --release-label "emr-6.7.0" \
+ --service-role "arn:aws:iam::905418437929:role/service-role/AmazonEMR-ServiceRole-20240506T172723" \
+ --managed-scaling-policy '{"ComputeLimits":{"UnitType":"Instances","MinimumCapacityUnits":2,"MaximumCapacityUnits":20,"MaximumOnDemandCapacityUnits":20,"MaximumCoreCapacityUnits":20}}' \
+ --ec2-attributes '{"InstanceProfile":"AmazonEMR-InstanceProfile-20240506T172707","EmrManagedMasterSecurityGroup":"sg-0c81a5c6b962cd23f","EmrManagedSlaveSecurityGroup":"sg-0e25bd2af8bc7718f","KeyName":"emrClusterP8","AdditionalMasterSecurityGroups":[],"AdditionalSlaveSecurityGroups":[],"SubnetId":"subnet-0192ac256f7dd754e"}' \
+ --tags 'for-use-with-amazon-emr-managed-policies=true' \
+ --applications Name=JupyterHub Name=Spark Name=Zeppelin \
+ --configurations '[{"Classification":"jupyter-s3-conf","Properties":{"s3.persistence.bucket":"p8-data-hba","s3.persistence.enabled":"true"}}]' \
+ --instance-groups '[{"InstanceCount":1,"InstanceGroupType":"CORE","Name":"Unité principale","InstanceType":"m5.xlarge","EbsConfiguration":{"EbsBlockDeviceConfigs":[{"VolumeSpecification":{"VolumeType":"gp2","SizeInGB":32},"VolumesPerInstance":2}]}},{"InstanceCount":1,"InstanceGroupType":"MASTER","Name":"Primaire","InstanceType":"m5.xlarge","EbsConfiguration":{"EbsBlockDeviceConfigs":[{"VolumeSpecification":{"VolumeType":"gp2","SizeInGB":32},"VolumesPerInstance":2}]}},{"InstanceCount":1,"InstanceGroupType":"TASK","Name":"Tâche - 1","InstanceType":"m5.xlarge","EbsConfiguration":{"EbsBlockDeviceConfigs":[{"VolumeSpecification":{"VolumeType":"gp2","SizeInGB":32},"VolumesPerInstance":2}]}}]' \
+ --bootstrap-actions '[{"Args":[],"Name":"hhhh","Path":"s3://p8-data-hba/bootstrap.sh"}]' \
+ --scale-down-behavior "TERMINATE_AT_TASK_COMPLETION" \
+ --auto-termination-policy '{"IdleTimeout":3600}' \
+ --region "eu-west-3"
